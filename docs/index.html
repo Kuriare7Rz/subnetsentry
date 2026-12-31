@@ -1,0 +1,18 @@
+<!doctype html><meta charset=utf-8><title>SubnetSentry</title>
+<style>body{background:#0b0e14;color:#e6e6e6;font:16px system-ui;margin:40px auto;max-width:900px;padding:0 16px}h1{font-size:34px}table{width:100%;border-collapse:collapse}td,th{padding:7px;border-bottom:1px solid #222;text-align:left}.bad{color:#ff7b72}.good{color:#3fb950}input{background:#161b22;color:#fff;border:1px solid #333;padding:9px;width:100%}</style>
+<h1>SubnetSentry</h1><p>Which Bittensor subnets are actually reachable, documented, and maintained? Live score for every subnet, weakest first. Data: api.metagraph.sh, fetched in your browser.</p>
+<input id=q placeholder="filter name or netuid"><p id=meta>loading…</p><table><thead><tr><th>Subnet<th>Score<th>Flags</thead><tbody id=tb></tbody></table>
+<script>
+function score(s){let p=0,f=[];if(s.lifecycle=='active')p+=25;else f.push('lifecycle '+(s.lifecycle||'unknown'));
+p+=Math.min(20,(s.integration_readiness||0)/5);if((s.integration_readiness||0)<50)f.push('low readiness');
+p+=Math.min(15,(s.official_surface_count||0)*5);if(!s.official_surface_count)f.push('no official API');
+[['docs_url','no docs'],['source_repo','no repo'],['website_url','no website'],['contact_present','no contact']].forEach(([k,l])=>s[k]?p+=5:f.push(l));
+let g=s.gap_count||0;p+=Math.max(0,10-g*2);if(g>=4)f.push(g+' registry gaps');
+if(s.github_last_push_at){let age=(Date.now()-Date.parse(s.github_last_push_at))/864e5;p+=age<=30?10:age<=90?5:0;if(age>90)f.push('repo quiet '+Math.round(age)+'d')}else f.push('no push data');
+if(s.github_unreachable){f.push('repo unreachable');p-=10}return[Math.max(0,Math.min(100,Math.round(p))),f]}
+let rows=[];
+fetch('https://api.metagraph.sh/api/v1/subnets').then(r=>r.json()).then(d=>{rows=d.data.subnets.map(s=>{let[sc,f]=score(s);return{n:s.netuid,name:s.name,sc,f}}).sort((a,b)=>a.sc-b.sc);
+meta.textContent=rows.length+' subnets scored just now. Median '+(rows[Math.floor(rows.length/2)].sc)+'.';draw('')});
+function draw(q){tb.innerHTML=rows.filter(r=>(r.name+' '+r.n).toLowerCase().includes(q)).map(r=>`<tr><td>SN${r.n} ${r.name}<td class=${r.sc<50?'bad':r.sc>80?'good':''}>${r.sc}<td>${r.f.join('; ')}</tr>`).join('')}
+q.oninput=e=>draw(e.target.value.toLowerCase());
+</script>
